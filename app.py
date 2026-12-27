@@ -5,7 +5,13 @@ import threading
 
 from flask import Flask, render_template
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    MessageHandler,
+    ContextTypes,
+    filters
+)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
@@ -18,11 +24,12 @@ def index():
     return render_template("index.html")
 
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def send_love_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
+
     if not PUBLIC_URL:
-        await update.message.reply_text(
-            "Сайт ещё не настроен. Попробуйте позже 🤍"
-        )
+        await update.message.reply_text("Сайт пока не настроен 🤍")
         return
 
     keyboard = [[
@@ -36,6 +43,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await send_love_message(update, context)
+
+
 def run_bot():
     if not BOT_TOKEN:
         raise RuntimeError("Не задан BOT_TOKEN")
@@ -44,7 +55,15 @@ def run_bot():
     asyncio.set_event_loop(loop)
 
     application = Application.builder().token(BOT_TOKEN).build()
+
     application.add_handler(CommandHandler("start", start))
+
+    application.add_handler(
+        MessageHandler(
+            filters.TEXT & filters.Regex(r"^\.ялюблютебя$"),
+            send_love_message
+        )
+    )
 
     application.run_polling(stop_signals=None)
 
